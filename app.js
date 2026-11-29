@@ -1,6 +1,6 @@
 import { searchFunds, getFund } from './api.js';
 import { drawChart, fmtDate } from './chart.js';
-import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, validHolding } from './calc.js';
+import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, position, validHolding } from './calc.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'mf-tracker-holdings';
@@ -103,22 +103,39 @@ function setRange(months) {
   drawChart($('chart'), $('chart-readout'), months ? current.history.filter((p) => p.t >= from.getTime()) : current.history);
 }
 
+function syncAddForm() {
+  const sip = $('add-type').value === 'sip';
+  $('add-date-label').textContent = sip ? 'First instalment date' : 'Investment date';
+  $('add-amount-label').textContent = sip ? 'Monthly amount (₹)' : 'Amount (₹)';
+  $('add-end-box').hidden = !sip;
+  $('add-units-box').hidden = sip;
+}
+$('add-type').addEventListener('change', syncAddForm);
+
 $('add-form').addEventListener('submit', (e) => {
   e.preventDefault();
   if (!current) return;
   const date = $('add-date').value, amount = Number($('add-amount').value);
   const point = navOnOrAfter(current.history, toTime(date));
   if (!point) { $('add-status').textContent = 'No NAV is available for that date.'; return; }
-  const entered = Number($('add-units').value);
+  const sip = $('add-type').value === 'sip';
+  const entered = sip ? 0 : Number($('add-units').value);
+  const end = sip ? $('add-end').value : '';
+  if (end && end < date) { $('add-status').textContent = 'The last instalment cannot be before the first.'; return; }
   const holding = {
-    id: crypto.randomUUID(), code: current.code, name: current.meta.scheme_name ?? `Scheme ${current.code}`,
-    date, amount, units: entered || amount / point.nav,
+    id: crypto.randomUUID(), code: current.code, name: current.meta.scheme_name ?? `Scheme ${current.code}`, date, amount,
+    ...(sip ? { sip: true, ...(end && { end }) } : { units: entered || amount / point.nav }),
   };
   if (!validHolding(holding)) { $('add-status').textContent = 'Check the date and amount.'; return; }
   holdings.push(holding);
   const saved = save();
-  $('add-status').textContent = `Added ${holding.units.toFixed(3)} units${entered ? '' : ` (estimated at NAV ₹${point.nav.toFixed(4)} on ${fmtDate(point.t)})`}.${saved ? '' : ' Not saved: browser storage is blocked.'}`;
+  const result = position(holding, current.history);
+  const message = sip
+    ? `Added SIP: ${result.count} instalment${result.count === 1 ? '' : 's'} so far, ${inr(result.invested)} invested, about ${result.units.toFixed(3)} units.`
+    : `Added ${holding.units.toFixed(3)} units${entered ? '' : ` (estimated at NAV ₹${point.nav.toFixed(4)} on ${fmtDate(point.t)})`}.`;
+  $('add-status').textContent = `${message}${saved ? '' : ' Not saved: browser storage is blocked.'}`;
   e.target.reset();
+  syncAddForm();
 });
 
 // Portfolio
@@ -129,21 +146,26 @@ async function renderPortfolio({ fresh = false } = {}) {
   const codes = [...new Set(holdings.map((h) => h.code))];
   const results = await Promise.allSettled(codes.map((c) => getFund(c, { fresh })));
   if (id !== renderId) return;
-  const latest = new Map(codes.map((c, i) => [c, results[i].value?.history.at(-1)]));
+  const histories = new Map(codes.map((c, i) => [c, results[i].value?.history]));
   let invested = 0, value = 0, complete = true;
   const flows = [];
   $('holdings').replaceChildren(...holdings.map((h) => {
-    const p = latest.get(h.code), worth = p ? h.units * p.nav : null;
-    invested += h.amount;
+    const history = histories.get(h.code), p = history?.at(-1);
+    const own = history ? position(h, history) : null;
+    const worth = p ? own.units * p.nav : null;
     if (p) {
+      invested += own.invested;
       value += worth;
-      flows.push({ t: toTime(h.date), amount: -h.amount }, { t: p.t, amount: worth });
+      flows.push(...own.flows, { t: p.t, amount: worth });
     } else complete = false;
     const tr = node('tr');
-    const gain = p ? worth - h.amount : null;
-    tr.append(node('td', h.name), node('td', fmtDate(toTime(h.date))), node('td', inr(h.amount)), node('td', h.units.toFixed(3)),
+    const gain = p ? worth - own.invested : null;
+    let when = fmtDate(toTime(h.date));
+    if (h.sip) when = `SIP ${inr(h.amount)}/month from ${when}${h.end ? ` to ${fmtDate(toTime(h.end))}` : ''}${own ? ` (${own.count} instalments)` : ''}`;
+    tr.append(node('td', h.name), node('td', when), node('td', own ? inr(own.invested) : h.sip ? '—' : inr(h.amount)),
+      node('td', own ? own.units.toFixed(3) : h.sip ? '—' : h.units.toFixed(3)),
       node('td', p ? inr(worth) : '—'),
-      node('td', p ? `${inr(gain)} (${pct((gain / h.amount) * 100)})` : '—', p ? (gain >= 0 ? 'up' : 'down') : ''));
+      node('td', p && own.invested ? `${inr(gain)} (${pct((gain / own.invested) * 100)})` : '—', p ? (gain >= 0 ? 'up' : 'down') : ''));
     const del = node('button', 'Remove');
     del.addEventListener('click', () => {
       if (!confirm(`Remove this investment in ${h.name}?`)) return;
@@ -151,7 +173,19 @@ async function renderPortfolio({ fresh = false } = {}) {
       save();
       renderPortfolio();
     });
-    const cell = node('td'); cell.append(del); tr.append(cell);
+    const cell = node('td');
+    if (h.sip && !h.end) {
+      const stop = node('button', 'Stop SIP');
+      stop.addEventListener('click', () => {
+        const today = new Date().toLocaleDateString('en-CA'); // local yyyy-mm-dd
+        if (!confirm(`Stop this SIP? Instalments up to today stay in your portfolio.`)) return;
+        h.end = today < h.date ? h.date : today;
+        save();
+        renderPortfolio();
+      });
+      cell.append(stop, ' ');
+    }
+    cell.append(del); tr.append(cell);
     return tr;
   }));
   // XIRR is only shown once the oldest investment is at least a year old.
@@ -160,7 +194,7 @@ async function renderPortfolio({ fresh = false } = {}) {
   const rate = complete && longEnough ? xirr(flows) : null;
   const gain = value - invested;
   $('summary').replaceChildren(
-    stat('Invested', inr(invested)),
+    stat('Invested', complete ? inr(invested) : '—'),
     stat('Current value', complete ? inr(value) : '—'),
     stat('Gain', complete && invested ? `${inr(gain)} (${pct((gain / invested) * 100)})` : '—', complete && invested ? gain : undefined),
     stat('XIRR (1 year+)', rate === null ? '—' : pct(rate), rate ?? undefined));

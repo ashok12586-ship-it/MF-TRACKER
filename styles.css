@@ -12,8 +12,8 @@ h2 { font-size:1.15rem; margin:0; }
 nav, .row { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-bottom:12px; }
 .grow { flex:1 1 220px; }
 label { display:flex; flex-direction:column; gap:4px; font-size:.85rem; color:var(--muted); }
-input, button { font:inherit; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
-input { min-width:0; }
+input, select, button { font:inherit; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
+input, select { min-width:0; }
 button { cursor:pointer; }
 button.active, button.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:12px; }
@@ -36,4 +36,5 @@ button.active, button.primary { background:var(--accent); border-color:var(--acc
 table { width:100%; border-collapse:collapse; font-size:.9rem; font-variant-numeric:tabular-nums; }
 th, td { text-align:right; padding:8px; border-bottom:1px solid var(--line); white-space:nowrap; }
 th:first-child, td:first-child { text-align:left; white-space:normal; min-width:200px; }
+td:nth-child(2) { white-space:normal; min-width:180px; }
 footer { padding-block:24px; }

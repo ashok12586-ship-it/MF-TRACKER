@@ -37,9 +37,16 @@
         <div id="chart"></div>
         <p id="chart-readout" class="muted"></p>
         <form id="add-form" class="row">
-          <label>Investment date <input id="add-date" type="date" required></label>
-          <label>Amount (₹) <input id="add-amount" type="number" min="1" step="any" required></label>
-          <label>Units (optional) <input id="add-units" type="number" min="0.001" step="any" placeholder="from statement"></label>
+          <label>Type
+            <select id="add-type">
+              <option value="once">One-time</option>
+              <option value="sip">Monthly SIP</option>
+            </select>
+          </label>
+          <label><span id="add-date-label">Investment date</span> <input id="add-date" type="date" required></label>
+          <label><span id="add-amount-label">Amount (₹)</span> <input id="add-amount" type="number" min="1" step="any" required></label>
+          <label id="add-end-box" hidden>Last instalment (blank if running) <input id="add-end" type="date"></label>
+          <label id="add-units-box">Units (optional) <input id="add-units" type="number" min="0.001" step="any" placeholder="from statement"></label>
           <button class="primary">Add to portfolio</button>
         </form>
         <p id="add-status" role="status"></p>
