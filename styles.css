@@ -59,3 +59,5 @@ a { color:var(--series); }
 @media (prefers-reduced-motion: reduce) { .sip-button { animation:none; } }
 .folio-button { display:inline-block; margin-bottom:6px; padding:10px 22px; border:2px solid var(--series); border-radius:8px; font-weight:700; text-decoration:none; }
 .folio-button:hover, .folio-button:focus-visible { background:var(--card); outline:3px solid var(--series); outline-offset:2px; }
+#matches label { min-width:0; }
+#matches select { width:100%; }

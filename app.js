@@ -1,6 +1,6 @@
 import { searchFunds, getFund } from './api.js';
 import { drawChart, drawGrowth, drawAllocation, fmtDate } from './chart.js';
-import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, position, portfolioSeries, validHolding } from './calc.js';
+import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, position, portfolioSeries, validHolding, CSV_HEADER, readHoldings, rankSchemes } from './calc.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'mf-tracker-holdings';
@@ -233,6 +233,94 @@ $('import').addEventListener('change', async (e) => {
   } finally {
     e.target.value = '';
   }
+});
+
+// Upload holdings from a CSV file. The file is read in this browser and is not uploaded anywhere;
+// only scheme names are sent to the data service to find matches.
+function download(name, text, type) {
+  const a = node('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('template').addEventListener('click', () => download('holdings-template.csv', `\uFEFF${CSV_HEADER}\r\n`, 'text/csv'));
+
+async function findSchemes(name) {
+  const base = name.split(/\s-\s|\(/)[0].trim().split(/\s+/);
+  for (let n = base.length; n >= Math.min(2, base.length); n--) {
+    const list = await searchFunds(base.slice(0, n).join(' '));
+    if (list.length) return rankSchemes(name, list);
+  }
+  return { matches: [], exact: null };
+}
+
+let pending = [], uploadId = 0;
+$('csv').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const id = ++uploadId;
+  pending = [];
+  $('matches').replaceChildren();
+  $('csv-add').hidden = true;
+  try {
+    const { rows, errors } = readHoldings(await file.text(), new Date().toLocaleDateString('en-CA'));
+    if (rows.length > 100) throw new Error('please upload 100 lines or fewer at a time');
+    const found = new Map(), items = [];
+    let failed = 0;
+    for (const [i, row] of rows.entries()) {
+      $('csv-status').textContent = `Finding scheme ${i + 1} of ${rows.length}…`;
+      try {
+        if (!found.has(row.name)) found.set(row.name, await findSchemes(row.name));
+      } catch { failed++; }
+      if (id !== uploadId) return;
+      const { matches = [], exact = null } = found.get(row.name) ?? {};
+      const select = node('select');
+      select.append(new Option(matches.length ? 'Choose the scheme (skipped if not chosen)' : 'No scheme found: this line will be skipped', ''));
+      const options = exact ? [exact, ...matches.filter((m) => m !== exact)] : matches;
+      for (const m of options.slice(0, 30)) select.append(new Option(m.schemeName, m.schemeCode));
+      if (exact) select.value = exact.schemeCode;
+      const label = node('label', `${row.name} · ${fmtDate(toTime(row.date))} · ${inr(row.amount)} · ${row.units} units`);
+      label.append(select);
+      const wrap = node('div', undefined, 'row');
+      label.className = 'grow';
+      wrap.append(label);
+      $('matches').append(wrap);
+      items.push({ row, select });
+    }
+    pending = items;
+    $('csv-add').hidden = !items.length;
+    $('csv-status').textContent = [
+      items.length ? `Check the scheme chosen on each of the ${items.length} lines, then add them.` : 'No usable lines found.',
+      failed ? `${failed} search(es) failed; upload the file again to retry.` : '', ...errors,
+    ].filter(Boolean).join(' ');
+  } catch (err) {
+    $('csv-status').textContent = `Upload failed: ${err.message}`;
+  } finally {
+    e.target.value = '';
+  }
+});
+
+$('csv-add').addEventListener('click', async () => {
+  const before = [...holdings];
+  let added = 0, repeated = 0, skipped = 0;
+  for (const { row, select } of pending) {
+    if (!select.value) { skipped++; continue; }
+    const holding = {
+      id: crypto.randomUUID(), code: Number(select.value), name: select.selectedOptions[0].textContent,
+      date: row.date, amount: row.amount, units: row.units,
+    };
+    if (before.some((h) => !h.sip && ['code', 'date', 'amount', 'units'].every((k) => h[k] === holding[k]))) repeated++;
+    else if (validHolding(holding)) { holdings.push(holding); added++; }
+    else skipped++;
+  }
+  if (!added && !repeated) { $('csv-status').textContent = 'Choose a scheme for at least one line.'; return; }
+  const saved = save();
+  pending = [];
+  $('matches').replaceChildren();
+  $('csv-add').hidden = true;
+  $('csv-status').textContent = `Added ${added}. Already in portfolio: ${repeated}. Skipped: ${skipped}.${saved ? '' : ' Not saved: browser storage is blocked.'}`;
+  await renderPortfolio();
 });
 
 // SIP calculator

@@ -120,3 +120,84 @@ export function portfolioSeries(items) {
     return { t, invested, value };
   });
 }
+
+// --- Holdings upload (CSV) ---
+export const CSV_HEADER = 'Scheme name,Purchase date,Amount invested,Units';
+
+// Splits CSV (or tab separated) text into rows, honouring quoted fields.
+export function parseCsv(text) {
+  const clean = text.replace(/^﻿/, '');
+  const sep = clean.split('\n')[0].includes('\t') ? '\t' : ',';
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  for (let i = 0; i < clean.length; i++) {
+    const c = clean[i];
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (clean[i + 1] === '"') { field += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && field === '') quoted = true;
+    else if (c === sep) { row.push(field); field = ''; }
+    else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+    else if (c !== '\r') field += c;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+// Accepts yyyy-mm-dd, or day first: dd-mm-yyyy, dd/mm/yyyy, dd-Mon-yyyy. Returns yyyy-mm-dd or null.
+export function parseDate(value) {
+  const s = value.trim();
+  let m, y, mo, d;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, y, mo, d] = m;
+  else if ((m = s.match(/^(\d{1,2})[-/ ](\d{1,2}|[A-Za-z]{3})[-/ ](\d{4})$/))) {
+    [, d, mo, y] = m;
+    if (Number.isNaN(Number(mo))) mo = MONTHS.indexOf(mo.toLowerCase()) + 1;
+  } else return null;
+  const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
+  if (date.getUTCMonth() !== Number(mo) - 1 || date.getUTCDate() !== Number(d)) return null;
+  return date.toISOString().slice(0, 10);
+}
+
+const parseNumber = (value) => {
+  const s = value.replace(/[₹,\s]/g, '');
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+};
+
+// Reads the upload template. Bad lines are reported, never guessed.
+export function readHoldings(text, today) {
+  const [header = [], ...lines] = parseCsv(text);
+  const tidy = (cells) => cells.map((c) => c.trim().toLowerCase()).join(',').replace(/,+$/, '');
+  if (tidy(header) !== CSV_HEADER.toLowerCase()) return { rows: [], errors: [`The first line must be: ${CSV_HEADER}`] };
+  const rows = [], errors = [];
+  lines.forEach((cells, i) => {
+    if (cells.every((c) => !c.trim())) return;
+    const [name = '', rawDate = '', rawAmount = '', rawUnits = ''] = cells;
+    const date = parseDate(rawDate), amount = parseNumber(rawAmount), units = parseNumber(rawUnits);
+    const problem = !name.trim() ? 'scheme name is missing'
+      : !date ? 'date must look like 05-06-2024'
+      : date > today ? 'date is in the future'
+      : !(amount > 0) ? 'amount must be a number above zero'
+      : !(units > 0) ? 'units must be a number above zero' : '';
+    if (problem) errors.push(`Line ${i + 2}: ${problem}.`);
+    else rows.push({ name: name.trim(), date, amount, units });
+  });
+  return { rows, errors };
+}
+
+const words = (name) => name.toLowerCase().replace(/&/g, ' and ').split(/[^a-z0-9]+/)
+  .filter((w) => w && w !== 'plan' && w !== 'option');
+
+// Orders search results by likeness. `exact` is set only when one scheme matches the name fully.
+export function rankSchemes(name, list) {
+  const wanted = words(name), set = new Set(wanted);
+  const score = (s) => {
+    const own = new Set(words(s.schemeName));
+    const shared = [...own].filter((w) => set.has(w)).length;
+    return shared / (own.size + set.size - shared);
+  };
+  const same = list.filter((s) => words(s.schemeName).join(' ') === wanted.join(' '));
+  return { matches: [...list].sort((a, b) => score(b) - score(a)), exact: same.length === 1 ? same[0] : null };
+}
