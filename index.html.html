@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.mfapi.in; base-uri 'none'; form-action 'self'">
+  <title>MF Tracker</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>MF Tracker</h1>
+    <nav>
+      <button data-tab="funds" class="active">Funds</button>
+      <button data-tab="portfolio">Portfolio</button>
+      <button data-tab="sip">SIP Calculator</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="funds" class="tab">
+      <form id="search-form" class="card row">
+        <label class="grow">Search mutual funds
+          <input id="query" type="search" minlength="3" required placeholder="e.g. parag parikh flexi cap">
+        </label>
+        <button class="primary">Search</button>
+      </form>
+      <p id="search-status" role="status"></p>
+      <ul id="results" class="list"></ul>
+
+      <article id="fund" class="card" hidden>
+        <h2 id="fund-name"></h2>
+        <p id="fund-meta" class="muted"></p>
+        <p><span id="fund-nav" class="big"></span> <span id="fund-date" class="muted"></span></p>
+        <div id="returns" class="stats"></div>
+        <div id="ranges" class="row"></div>
+        <div id="chart"></div>
+        <p id="chart-readout" class="muted"></p>
+        <form id="add-form" class="row">
+          <label>Type
+            <select id="add-type">
+              <option value="once">One-time</option>
+              <option value="sip">Monthly SIP</option>
+            </select>
+          </label>
+          <label><span id="add-date-label">Investment date</span> <input id="add-date" type="date" required></label>
+          <label><span id="add-amount-label">Amount (₹)</span> <input id="add-amount" type="number" min="1" step="any" required></label>
+          <label id="add-end-box" hidden>Last instalment (blank if running) <input id="add-end" type="date"></label>
+          <label id="add-units-box">Units (optional) <input id="add-units" type="number" min="0.001" step="any" placeholder="from statement"></label>
+          <button class="primary">Add to portfolio</button>
+        </form>
+        <p id="add-status" role="status"></p>
+      </article>
+    </section>
+
+    <section id="portfolio" class="tab" hidden>
+      <div id="summary" class="stats"></div>
+      <p id="portfolio-status" role="status"></p>
+      <div class="card scroll">
+        <table>
+          <thead><tr><th>Fund</th><th>Date</th><th>Invested</th><th>Units</th><th>Value</th><th>Gain</th><th></th></tr></thead>
+          <tbody id="holdings"></tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button id="refresh">Refresh NAVs</button>
+        <button id="export">Export backup</button>
+        <label class="file">Import backup <input id="import" type="file" accept="application/json"></label>
+      </div>
+      <p class="muted">Your portfolio is saved only in this browser. Export a backup regularly.</p>
+    </section>
+
+    <section id="sip" class="tab" hidden>
+      <form id="sip-form" class="card row">
+        <label>Monthly SIP (₹) <input id="sip-amount" type="number" min="1" value="5000" required></label>
+        <label>Expected return (% a year) <input id="sip-rate" type="number" min="0" max="50" step="0.1" value="12" required></label>
+        <label>Years <input id="sip-years" type="number" min="1" max="50" step="1" value="10" required></label>
+        <button class="primary">Calculate</button>
+      </form>
+      <div id="sip-result" class="stats"></div>
+      <p class="muted">An illustration at a constant assumed return. Actual returns vary and can be negative.</p>
+    </section>
+  </main>
+
+  <footer class="muted">
+    NAV data from MFapi.in, a community API. Verify important figures with your fund statement.
+    This app tracks investments; it does not buy or sell units and is not investment advice.
+    Mutual fund investments are subject to market risks.
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+import { searchFunds, getFund } from './api.js';
+import { drawChart, fmtDate } from './chart.js';
+import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, position, validHolding } from './calc.js';
+
+const $ = (id) => document.getElementById(id);
+const KEY = 'mf-tracker-holdings';
+const inr = (n) => n.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const pct = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
+let current = null;       // fund shown on the Funds tab
+let selection = 0;        // ignores out-of-order responses
+let holdings = load();
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]').filter(validHolding); } catch { return []; }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(holdings)); return true; }
+  catch { $('portfolio-status').textContent = 'This browser blocked saving. Export a backup before closing.'; return false; }
+}
+function node(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function stat(label, value, signed) {
+  const box = node('div', undefined, 'stat');
+  box.append(node('small', label), node('b', value, signed === undefined ? '' : signed >= 0 ? 'up' : 'down'));
+  return box;
+}
+
+// Tabs
+document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => {
+  document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('.tab').forEach((s) => { s.hidden = s.id !== btn.dataset.tab; });
+  if (btn.dataset.tab === 'portfolio') renderPortfolio();
+}));
+
+// Search
+let searchId = 0;
+$('search-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = ++searchId;
+  $('search-status').textContent = 'Searching…';
+  $('results').replaceChildren();
+  try {
+    const list = await searchFunds($('query').value.trim());
+    if (id !== searchId) return;
+    $('search-status').textContent = list.length ? `${list.length} schemes found. Check Direct/Regular and Growth/IDCW before choosing.` : 'No schemes found.';
+    $('results').replaceChildren(...list.slice(0, 100).map((f) => {
+      const li = node('li'), b = node('button', f.schemeName);
+      b.addEventListener('click', () => showFund(f.schemeCode));
+      li.append(b);
+      return li;
+    }));
+  } catch (err) {
+    if (id === searchId) $('search-status').textContent = `Search failed: ${err.message}`;
+  }
+});
+
+async function showFund(code) {
+  const id = ++selection;
+  current = null;
+  $('fund').hidden = true;
+  $('search-status').textContent = 'Loading fund…';
+  try {
+    const fund = await getFund(code);
+    if (id !== selection) return;
+    current = { code: Number(code), ...fund };
+    const { meta, history } = fund, last = history.at(-1);
+    $('search-status').textContent = '';
+    $('add-status').textContent = '';
+    $('fund').hidden = false;
+    $('fund-name').textContent = meta.scheme_name ?? `Scheme ${code}`;
+    $('fund-meta').textContent = [meta.fund_house, meta.scheme_category].filter(Boolean).join(' · ');
+    $('fund-nav').textContent = `₹${last.nav.toFixed(4)}`;
+    $('fund-date').textContent = `NAV on ${fmtDate(last.t)}`;
+    $('returns').replaceChildren(...[[1, '1M'], [6, '6M'], [12, '1Y'], [36, '3Y p.a.'], [60, '5Y p.a.']].map(([m, label]) => {
+      const r = periodReturn(history, m);
+      return stat(label, r === null ? '—' : pct(r), r ?? undefined);
+    }));
+    $('add-date').max = new Date(last.t).toISOString().slice(0, 10);
+    $('add-date').min = new Date(history[0].t).toISOString().slice(0, 10);
+    setRange(12);
+    $('fund').scrollIntoView({ behavior: 'smooth' });
+  } catch (err) {
+    if (id === selection) $('search-status').textContent = `Could not load fund: ${err.message}`;
+  }
+}
+
+const RANGES = [[1, '1M'], [6, '6M'], [12, '1Y'], [36, '3Y'], [60, '5Y'], [0, 'All']];
+$('ranges').append(...RANGES.map(([months, label]) => {
+  const b = node('button', label);
+  b.type = 'button';
+  b.dataset.months = months;
+  b.addEventListener('click', () => setRange(months));
+  return b;
+}));
+function setRange(months) {
+  for (const b of $('ranges').children) b.classList.toggle('active', Number(b.dataset.months) === months);
+  const from = new Date(current.history.at(-1).t);
+  from.setUTCMonth(from.getUTCMonth() - months);
+  drawChart($('chart'), $('chart-readout'), months ? current.history.filter((p) => p.t >= from.getTime()) : current.history);
+}
+
+function syncAddForm() {
+  const sip = $('add-type').value === 'sip';
+  $('add-date-label').textContent = sip ? 'First instalment date' : 'Investment date';
+  $('add-amount-label').textContent = sip ? 'Monthly amount (₹)' : 'Amount (₹)';
+  $('add-end-box').hidden = !sip;
+  $('add-units-box').hidden = sip;
+}
+$('add-type').addEventListener('change', syncAddForm);
+
+$('add-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!current) return;
+  const date = $('add-date').value, amount = Number($('add-amount').value);
+  const point = navOnOrAfter(current.history, toTime(date));
+  if (!point) { $('add-status').textContent = 'No NAV is available for that date.'; return; }
+  const sip = $('add-type').value === 'sip';
+  const entered = sip ? 0 : Number($('add-units').value);
+  const end = sip ? $('add-end').value : '';
+  if (end && end < date) { $('add-status').textContent = 'The last instalment cannot be before the first.'; return; }
+  const holding = {
+    id: crypto.randomUUID(), code: current.code, name: current.meta.scheme_name ?? `Scheme ${current.code}`, date, amount,
+    ...(sip ? { sip: true, ...(end && { end }) } : { units: entered || amount / point.nav }),
+  };
+  if (!validHolding(holding)) { $('add-status').textContent = 'Check the date and amount.'; return; }
+  holdings.push(holding);
+  const saved = save();
+  const result = position(holding, current.history);
+  const message = sip
+    ? `Added SIP: ${result.count} instalment${result.count === 1 ? '' : 's'} so far, ${inr(result.invested)} invested, about ${result.units.toFixed(3)} units.`
+    : `Added ${holding.units.toFixed(3)} units${entered ? '' : ` (estimated at NAV ₹${point.nav.toFixed(4)} on ${fmtDate(point.t)})`}.`;
+  $('add-status').textContent = `${message}${saved ? '' : ' Not saved: browser storage is blocked.'}`;
+  e.target.reset();
+  syncAddForm();
+});
+
+// Portfolio
+let renderId = 0;
+async function renderPortfolio({ fresh = false } = {}) {
+  const id = ++renderId;
+  $('portfolio-status').textContent = holdings.length ? 'Loading latest NAVs…' : 'No investments yet. Add one from the Funds tab.';
+  const codes = [...new Set(holdings.map((h) => h.code))];
+  const results = await Promise.allSettled(codes.map((c) => getFund(c, { fresh })));
+  if (id !== renderId) return;
+  const histories = new Map(codes.map((c, i) => [c, results[i].value?.history]));
+  let invested = 0, value = 0, complete = true;
+  const flows = [];
+  $('holdings').replaceChildren(...holdings.map((h) => {
+    const history = histories.get(h.code), p = history?.at(-1);
+    const own = history ? position(h, history) : null;
+    const worth = p ? own.units * p.nav : null;
+    if (p) {
+      invested += own.invested;
+      value += worth;
+      flows.push(...own.flows, { t: p.t, amount: worth });
+    } else complete = false;
+    const tr = node('tr');
+    const gain = p ? worth - own.invested : null;
+    let when = fmtDate(toTime(h.date));
+    if (h.sip) when = `SIP ${inr(h.amount)}/month from ${when}${h.end ? ` to ${fmtDate(toTime(h.end))}` : ''}${own ? ` (${own.count} instalments)` : ''}`;
+    tr.append(node('td', h.name), node('td', when), node('td', own ? inr(own.invested) : h.sip ? '—' : inr(h.amount)),
+      node('td', own ? own.units.toFixed(3) : h.sip ? '—' : h.units.toFixed(3)),
+      node('td', p ? inr(worth) : '—'),
+      node('td', p && own.invested ? `${inr(gain)} (${pct((gain / own.invested) * 100)})` : '—', p ? (gain >= 0 ? 'up' : 'down') : ''));
+    const del = node('button', 'Remove');
+    del.addEventListener('click', () => {
+      if (!confirm(`Remove this investment in ${h.name}?`)) return;
+      holdings = holdings.filter((x) => x.id !== h.id);
+      save();
+      renderPortfolio();
+    });
+    const cell = node('td');
+    if (h.sip && !h.end) {
+      const stop = node('button', 'Stop SIP');
+      stop.addEventListener('click', () => {
+        const today = new Date().toLocaleDateString('en-CA'); // local yyyy-mm-dd
+        if (!confirm(`Stop this SIP? Instalments up to today stay in your portfolio.`)) return;
+        h.end = today < h.date ? h.date : today;
+        save();
+        renderPortfolio();
+      });
+      cell.append(stop, ' ');
+    }
+    cell.append(del); tr.append(cell);
+    return tr;
+  }));
+  // XIRR is only shown once the oldest investment is at least a year old.
+  const times = flows.map((f) => f.t);
+  const longEnough = times.length && Math.max(...times) - Math.min(...times) >= 365 * 86400000;
+  const rate = complete && longEnough ? xirr(flows) : null;
+  const gain = value - invested;
+  $('summary').replaceChildren(
+    stat('Invested', complete ? inr(invested) : '—'),
+    stat('Current value', complete ? inr(value) : '—'),
+    stat('Gain', complete && invested ? `${inr(gain)} (${pct((gain / invested) * 100)})` : '—', complete && invested ? gain : undefined),
+    stat('XIRR (1 year+)', rate === null ? '—' : pct(rate), rate ?? undefined));
+  if (holdings.length) $('portfolio-status').textContent = complete ? '' : 'Some NAVs could not be loaded, so totals are hidden. Try Refresh.';
+}
+$('refresh').addEventListener('click', () => renderPortfolio({ fresh: true }));
+
+$('export').addEventListener('click', () => {
+  const a = node('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(holdings, null, 2)], { type: 'application/json' }));
+  a.download = 'mf-portfolio-backup.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+$('import').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data) || !data.every(validHolding)) throw new Error('not a valid backup file');
+    if (holdings.length && !confirm('Replace your current portfolio with this backup?')) return;
+    holdings = data;
+    save();
+    await renderPortfolio();
+  } catch (err) {
+    $('portfolio-status').textContent = `Import failed: ${err.message}`;
+  } finally {
+    e.target.value = '';
+  }
+});
+
+// SIP calculator
+$('sip-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const r = sipFutureValue(Number($('sip-amount').value), Number($('sip-rate').value), Number($('sip-years').value));
+  $('sip-result').replaceChildren(stat('Invested', inr(r.invested)), stat('Estimated gain', inr(r.gain)), stat('Estimated value', inr(r.value)));
+});
+$('sip-form').requestSubmit();
