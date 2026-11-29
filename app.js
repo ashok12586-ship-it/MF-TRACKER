@@ -1,6 +1,6 @@
 import { searchFunds, getFund } from './api.js';
-import { drawChart, fmtDate } from './chart.js';
-import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, position, validHolding } from './calc.js';
+import { drawChart, drawGrowth, drawAllocation, fmtDate } from './chart.js';
+import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, position, portfolioSeries, validHolding } from './calc.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'mf-tracker-holdings';
@@ -148,7 +148,7 @@ async function renderPortfolio({ fresh = false } = {}) {
   if (id !== renderId) return;
   const histories = new Map(codes.map((c, i) => [c, results[i].value?.history]));
   let invested = 0, value = 0, complete = true;
-  const flows = [];
+  const flows = [], items = [], funds = new Map();
   $('holdings').replaceChildren(...holdings.map((h) => {
     const history = histories.get(h.code), p = history?.at(-1);
     const own = history ? position(h, history) : null;
@@ -157,6 +157,8 @@ async function renderPortfolio({ fresh = false } = {}) {
       invested += own.invested;
       value += worth;
       flows.push(...own.flows, { t: p.t, amount: worth });
+      items.push({ history, flows: own.flows });
+      funds.set(h.code, { name: h.name, value: (funds.get(h.code)?.value ?? 0) + worth });
     } else complete = false;
     const tr = node('tr');
     const gain = p ? worth - own.invested : null;
@@ -188,6 +190,12 @@ async function renderPortfolio({ fresh = false } = {}) {
     cell.append(del); tr.append(cell);
     return tr;
   }));
+  // Graphs need every fund's NAV, otherwise they would understate the portfolio.
+  $('graphs').hidden = !(complete && value > 0);
+  if (!$('graphs').hidden) {
+    drawGrowth($('growth'), $('growth-readout'), portfolioSeries(items));
+    drawAllocation($('allocation'), [...funds.values()]);
+  }
   // XIRR is only shown once the oldest investment is at least a year old.
   const times = flows.map((f) => f.t);
   const longEnough = times.length && Math.max(...times) - Math.min(...times) >= 365 * 86400000;

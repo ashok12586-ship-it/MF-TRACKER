@@ -69,7 +69,7 @@ export function sipDates(start, until) {
 // Amount invested, units held and cash flows for a one-time entry or a monthly SIP.
 // A SIP only counts instalments whose NAV has been published.
 export function position(h, history) {
-  if (!h.sip) return { invested: h.amount, units: h.units, count: 1, flows: [{ t: toTime(h.date), amount: -h.amount }] };
+  if (!h.sip) return { invested: h.amount, units: h.units, count: 1, flows: [{ t: toTime(h.date), amount: -h.amount, units: h.units }] };
   const latest = history.at(-1).t;
   const until = h.end ? Math.min(latest, toTime(h.end)) : latest;
   let units = 0;
@@ -78,7 +78,7 @@ export function position(h, history) {
     const point = navOnOrAfter(history, t);
     if (!point) continue;
     units += h.amount / point.nav;
-    flows.push({ t, amount: -h.amount });
+    flows.push({ t, amount: -h.amount, units: h.amount / point.nav });
   }
   return { invested: h.amount * flows.length, units, count: flows.length, flows };
 }
@@ -90,4 +90,33 @@ export function validHolding(h) {
     typeof h.name === 'string' && isDate(h.date) && Number.isFinite(h.amount) && h.amount > 0)) return false;
   if (h.sip === true) return h.end === undefined || (isDate(h.end) && h.end >= h.date);
   return Number.isFinite(h.units) && h.units > 0;
+}
+
+// Invested amount and market value at the first investment, each month end and the latest NAV date.
+// items: [{ history, flows }] where flows are the purchases returned by position().
+export function portfolioSeries(items) {
+  const bought = items.flatMap((i) => i.flows.map((f) => f.t));
+  if (!bought.length) return [];
+  const start = Math.min(...bought);
+  const end = Math.max(...items.map((i) => i.history.at(-1).t));
+  const dates = [start];
+  const s = new Date(start);
+  for (let m = 1; ; m++) {
+    const t = Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + m, 0);
+    if (t >= end) break;
+    if (t > start) dates.push(t);
+  }
+  if (end > start) dates.push(end);
+  return dates.map((t) => {
+    let invested = 0, value = 0;
+    for (const { history, flows } of items) {
+      const nav = (history.findLast((p) => p.t <= t) ?? history[0]).nav;
+      for (const f of flows) {
+        if (f.t > t) continue;
+        invested -= f.amount;
+        value += f.units * nav;
+      }
+    }
+    return { t, invested, value };
+  });
 }

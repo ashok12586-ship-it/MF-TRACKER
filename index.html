@@ -59,6 +59,19 @@
     <section id="portfolio" class="tab" hidden>
       <div id="summary" class="stats"></div>
       <p id="portfolio-status" role="status"></p>
+      <div id="graphs" hidden>
+        <div class="card">
+          <h2>Invested vs current value</h2>
+          <p class="legend"><span class="key invested"></span> Invested <span class="key value"></span> Value</p>
+          <div id="growth"></div>
+          <p id="growth-readout" class="muted"></p>
+        </div>
+        <div class="card">
+          <h2>Where your money is</h2>
+          <p class="muted">Share of current value by scheme</p>
+          <div id="allocation"></div>
+        </div>
+      </div>
       <div class="card scroll">
         <table>
           <thead><tr><th>Fund</th><th>Date</th><th>Invested</th><th>Units</th><th>Value</th><th>Gain</th><th></th></tr></thead>
