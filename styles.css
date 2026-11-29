@@ -53,3 +53,7 @@ footer { padding-block:24px; }
 a { color:var(--series); }
 #holdings td:last-child { white-space:normal; min-width:120px; }
 #holdings td:last-child button { margin:2px; }
+.sip-button { display:inline-block; padding:12px 24px; border-radius:8px; background:#1d4ed8; color:#fff; font-weight:700; text-decoration:none; animation:sip-flash 1s ease-in-out infinite; }
+.sip-button:hover, .sip-button:focus-visible { animation:none; background:#1e3a8a; outline:3px solid #60a5fa; outline-offset:2px; }
+@keyframes sip-flash { 50% { background:#2f6fed; box-shadow:0 0 0 6px rgba(59,130,246,.45); } }
+@media (prefers-reduced-motion: reduce) { .sip-button { animation:none; } }
