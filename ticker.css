@@ -1,0 +1,9 @@
+.ticker { overflow:hidden; background:#0f172a; color:#fff; border-radius:10px; padding:10px 0; white-space:nowrap; }
+.ticker .track { display:flex; width:max-content; animation:scroll 40s linear infinite; }
+.ticker .group { display:flex; }
+.ticker .tick { padding:0 18px; border-right:1px solid #334155; font-size:.9rem; }
+.ticker .up { color:#4ade80; } .ticker .down { color:#f87171; }
+.ticker small { color:#94a3b8; }
+.ticker:hover .track, .ticker:focus .track, .ticker:active .track { animation-play-state:paused; }
+@keyframes scroll { to { transform:translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .ticker { overflow-x:auto; } .ticker .track { animation:none; } .ticker .group[aria-hidden] { display:none; } }
