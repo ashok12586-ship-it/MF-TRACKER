@@ -1,0 +1,5 @@
+.add-open { width:100%; padding:14px; margin-bottom:12px; border-radius:12px; font-weight:700; background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+dialog.add { width:min(94vw,440px); max-height:90vh; overflow:auto; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink); padding:18px; }
+dialog.add::backdrop { background:rgba(0,0,0,.55); }
+dialog.add form { display:flex; flex-direction:column; gap:10px; }
+dialog.add select, dialog.add input { width:100%; }
