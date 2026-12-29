@@ -12,24 +12,32 @@
   <meta name="theme-color" content="#ffffff">
 </head>
 <body>
-  <header>
-    <img src="icon-512.png" alt="Sainath Communication Centre logo" class="logo">
-    <h1>MF Tracker</h1>
-    <p><strong>ASHOK PARMANAND NATHANI</strong><br>
-      <em>INVEST TODAY FOR A BETTER TOMORROW</em><br>
-      <span class="muted">ARN-8479 · AMFI-registered Mutual Fund Distributor</span></p>
-    <p><a href="https://mycams.camsonline.com/camsapp/myCAMSSIP.aspx?amc=gl0MHTh2-83oxZepaBgXYBorZoeLT8GTqeFnZsMzj4pCTnMQiz8NOVkp6ieDx3tqoHipHJTdlZlx3xWM2NWcSJ_KBgcLIAVQQvHu89_tm_l3kf9cTqsDWFDOJLVdAELuvEGrltL5SH-PqIrMxQqIhDochlSX_lwRkwlZ8F1Yit2NJEXezxQBC1luU4c4iZd6hgGFsQMM9vFUv6Vsy5DIYeeBKClxZVxA8Tqjj4CGkMc=" target="_blank" rel="noopener noreferrer" class="sip-button"> INVEST ↗</a></p>
-    <p><a href="https://www.camsonline.com/Investors/Statements/Consolidated-Account-Statement" target="_blank" rel="noopener noreferrer" class="folio-button">VIEW MY FOLIOS ↗</a><br>
-      <span class="muted">Opens the CAMS website. Request your Consolidated Account Statement there; CAMS emails it to your registered email address. This app never asks for or stores your PAN.</span></p>
-    <nav>
-      <button data-tab="funds" class="active">Funds</button>
-      <button data-tab="portfolio">Portfolio</button>
-      <button data-tab="sip">SIP Calculator</button>
-    </nav>
+  <header class="topbar">
+    <img src="icon-192.png" alt="Sainath Communication Centre logo" class="logo">
+    <div><h1>Sainath MF Tracker</h1><p class="muted">ARN-8479 · AMFI-registered Mutual Fund Distributor</p></div>
   </header>
+  <nav class="bottom" aria-label="Main"><button type="button" data-tab="home" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></button><button type="button" data-tab="funds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5"/></svg><span>Explore</span></button><button type="button" data-tab="portfolio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9h9A9 9 0 1 1 12 3zM16 3.5A9 9 0 0 1 20.5 8H16z"/></svg><span>Portfolio</span></button><button type="button" data-tab="sip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg><span>SIP</span></button></nav>
 
   <main>
-    <section id="funds" class="tab">
+    <section id="home" class="tab">
+      <div class="hero">
+        <small>ASHOK PARMANAND NATHANI</small>
+        <h2>Invest today for a better tomorrow</h2>
+        <p id="home-count"></p>
+        <button type="button" data-go="portfolio">View my portfolio</button>
+      </div>
+      <div class="actions">
+        <a href="https://mycams.camsonline.com/camsapp/myCAMSSIP.aspx?amc=gl0MHTh2-83oxZepaBgXYBorZoeLT8GTqeFnZsMzj4pCTnMQiz8NOVkp6ieDx3tqoHipHJTdlZlx3xWM2NWcSJ_KBgcLIAVQQvHu89_tm_l3kf9cTqsDWFDOJLVdAELuvEGrltL5SH-PqIrMxQqIhDochlSX_lwRkwlZ8F1Yit2NJEXezxQBC1luU4c4iZd6hgGFsQMM9vFUv6Vsy5DIYeeBKClxZVxA8Tqjj4CGkMc=" target="_blank" rel="noopener noreferrer" class="sip-button">Invest ↗</a>
+        <a href="https://www.camsonline.com/Investors/Statements/Consolidated-Account-Statement" target="_blank" rel="noopener noreferrer" class="folio-button">My folios ↗</a>
+      </div>
+      <p class="muted">Both open the CAMS website. CAMS emails your Consolidated Account Statement to your registered email address. This app never asks for or stores your PAN.</p>
+      <h2>Search by category</h2>
+      <div class="chips"><button type="button" data-query="Large Cap">Large Cap</button><button type="button" data-query="Mid Cap">Mid Cap</button><button type="button" data-query="Small Cap">Small Cap</button><button type="button" data-query="Flexi Cap">Flexi Cap</button><button type="button" data-query="ELSS">ELSS</button><button type="button" data-query="Index">Index</button><button type="button" data-query="Hybrid">Hybrid</button><button type="button" data-query="Liquid">Liquid</button></div>
+      <p class="muted">Categories are search shortcuts, not recommendations.</p>
+      <button type="button" class="card tile" data-go="sip"><b>SIP calculator</b><span class="muted">See what a monthly SIP could grow to</span></button>
+    </section>
+
+    <section id="funds" class="tab" hidden>
       <form id="search-form" class="card row">
         <label class="grow">Search mutual funds
           <input id="query" type="search" minlength="3" required placeholder="e.g. parag parikh flexi cap">
@@ -130,5 +138,6 @@
       This app tracks investments; it does not buy or sell units and is not investment advice. The SIP link opens myCAMS, an external website.</p>
   </footer>
   <script type="module" src="app.js"></script>
+  <script type="module" src="ui.js"></script>
 </body>
 </html>
