@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.mfapi.in; base-uri 'none'; form-action 'self'">
+  <title>MF Tracker</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff">
+</head>
+<body>
+  <header>
+    <img src="icon-512.png" alt="Sainath Communication Centre logo" class="logo">
+    <h1>MF Tracker</h1>
+    <p><strong>ASHOK PARMANAND NATHANI</strong><br>
+      <em>INVEST TODAY FOR A BETTER TOMORROW</em><br>
+      <span class="muted">ARN-8479 · AMFI-registered Mutual Fund Distributor</span></p>
+    <p><a href="https://mycams.camsonline.com/camsapp/myCAMSSIP.aspx?amc=gl0MHTh2-83oxZepaBgXYBorZoeLT8GTqeFnZsMzj4pCTnMQiz8NOVkp6ieDx3tqoHipHJTdlZlx3xWM2NWcSJ_KBgcLIAVQQvHu89_tm_l3kf9cTqsDWFDOJLVdAELuvEGrltL5SH-PqIrMxQqIhDochlSX_lwRkwlZ8F1Yit2NJEXezxQBC1luU4c4iZd6hgGFsQMM9vFUv6Vsy5DIYeeBKClxZVxA8Tqjj4CGkMc=" target="_blank" rel="noopener noreferrer" class="sip-button"> INVEST ↗</a></p>
+    <p><a href="https://www.camsonline.com/Investors/Statements/Consolidated-Account-Statement" target="_blank" rel="noopener noreferrer" class="folio-button">VIEW MY FOLIOS ↗</a><br>
+      <span class="muted">Opens the CAMS website. Request your Consolidated Account Statement there; CAMS emails it to your registered email address. This app never asks for or stores your PAN.</span></p>
+    <nav>
+      <button data-tab="funds" class="active">Funds</button>
+      <button data-tab="portfolio">Portfolio</button>
+      <button data-tab="sip">SIP Calculator</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="funds" class="tab">
+      <form id="search-form" class="card row">
+        <label class="grow">Search mutual funds
+          <input id="query" type="search" minlength="3" required placeholder="e.g. parag parikh flexi cap">
+        </label>
+        <button class="primary">Search</button>
+      </form>
+      <p id="search-status" role="status"></p>
+      <ul id="results" class="list"></ul>
+
+      <article id="fund" class="card" hidden>
+        <h2 id="fund-name"></h2>
+        <p id="fund-meta" class="muted"></p>
+        <p><span id="fund-nav" class="big"></span> <span id="fund-date" class="muted"></span></p>
+        <div id="returns" class="stats"></div>
+        <div id="ranges" class="row"></div>
+        <div id="chart"></div>
+        <p id="chart-readout" class="muted"></p>
+        <form id="add-form" class="row">
+          <label>Type
+            <select id="add-type">
+              <option value="once">One-time</option>
+              <option value="sip">Monthly SIP</option>
+            </select>
+          </label>
+          <label><span id="add-date-label">Investment date</span> <input id="add-date" type="date" required></label>
+          <label><span id="add-amount-label">Amount (₹)</span> <input id="add-amount" type="number" min="1" step="any" required></label>
+          <label id="add-end-box" hidden>Last instalment (blank if running) <input id="add-end" type="date"></label>
+          <label id="add-units-box">Units (optional) <input id="add-units" type="number" min="0.001" step="any" placeholder="from statement"></label>
+          <button class="primary">Add to portfolio</button>
+        </form>
+        <p id="add-status" role="status"></p>
+      </article>
+    </section>
+
+    <section id="portfolio" class="tab" hidden>
+      <div id="summary" class="stats"></div>
+      <p id="portfolio-status" role="status"></p>
+      <div class="card">
+        <h2>Upload your holdings</h2>
+        <p class="muted">Download the template, fill one line for each holding, save it as CSV and upload it.
+          Use dates as day-month-year. Amount is the cost of the units you still hold. Do not add your PAN.</p>
+        <div class="row">
+          <button id="template" type="button">Download template</button>
+          <label class="file">Upload holdings (CSV) <input id="csv" type="file" accept=".csv,text/csv"></label>
+        </div>
+        <p id="csv-status" role="status"></p>
+        <div id="matches"></div>
+        <button id="csv-add" type="button" class="primary" hidden>Add chosen holdings</button>
+      </div>
+      <div id="graphs" hidden>
+        <div class="card">
+          <h2>Invested vs current value</h2>
+          <p class="legend"><span class="key invested"></span> Invested <span class="key value"></span> Value</p>
+          <div id="growth"></div>
+          <p id="growth-readout" class="muted"></p>
+        </div>
+        <div class="card">
+          <h2>Where your money is</h2>
+          <p class="muted">Share of current value by scheme</p>
+          <div id="allocation"></div>
+        </div>
+      </div>
+      <div class="card scroll">
+        <table>
+          <thead><tr><th>Fund</th><th>Date</th><th>Invested</th><th>Units</th><th>Value</th><th>Gain</th><th></th></tr></thead>
+          <tbody id="holdings"></tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button id="refresh">Refresh NAVs</button>
+        <button id="export">Export backup</button>
+        <label class="file">Import backup <input id="import" type="file" accept="application/json"></label>
+      </div>
+      <p class="muted">Your portfolio is saved only in this browser. Export a backup regularly.</p>
+    </section>
+
+    <section id="sip" class="tab" hidden>
+      <form id="sip-form" class="card row">
+        <label>Monthly SIP (₹) <input id="sip-amount" type="number" min="1" value="5000" required></label>
+        <label>Expected return (% a year) <input id="sip-rate" type="number" min="0" max="50" step="0.1" value="12" required></label>
+        <label>Years <input id="sip-years" type="number" min="1" max="50" step="1" value="10" required></label>
+        <button class="primary">Calculate</button>
+      </form>
+      <div id="sip-result" class="stats"></div>
+      <p class="muted">An illustration at a constant assumed return. Actual returns vary and can be negative.</p>
+    </section>
+  </main>
+
+  <footer class="muted">
+    <p><strong>ASHOK PARMANAND NATHANI</strong> · ARN-8479 · AMFI-registered Mutual Fund Distributor</p>
+    <p>Mutual Fund investments are subject to market risks, read all scheme related documents carefully.
+      Past performance may or may not be sustained in future. Scheme documents are available on each fund house's website.
+      See also <a href="https://www.amfiindia.com" target="_blank" rel="noopener">AMFI</a>.</p>
+    <p>As a mutual fund distributor, I receive commission from fund houses on investments in regular plans made through my ARN.</p>
+    <p>Complaints and queries: <a href="tel:+919892692642">+91 98926 92642</a>. You can also approach the fund house,
+      or file a complaint on <a href="https://scores.sebi.gov.in" target="_blank" rel="noopener">SEBI SCORES</a>.</p>
+    <p>NAV data from MFapi.in, a community API. Verify important figures with your fund statement.
+      This app tracks investments; it does not buy or sell units and is not investment advice. The SIP link opens myCAMS, an external website.</p>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
