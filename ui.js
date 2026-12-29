@@ -25,3 +25,4 @@ showCount();
 
 // Scrolling NAV strip
 import('./ticker.js').catch(() => {});
+import('./manage.js').catch(() => {});
