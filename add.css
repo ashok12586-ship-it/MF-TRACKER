@@ -3,3 +3,15 @@ dialog.add { width:min(94vw,440px); max-height:90vh; overflow:auto; border:1px s
 dialog.add::backdrop { background:rgba(0,0,0,.55); }
 dialog.add form { display:flex; flex-direction:column; gap:10px; }
 dialog.add select, dialog.add input { width:100%; }
+@media (max-width:600px) {
+  .card.scroll thead { display:none; }
+  #holdings, #holdings tr, #holdings td { display:block; width:auto; }
+  #holdings tr { border-bottom:3px solid var(--line); padding:8px 0; }
+  #holdings td { display:flex; justify-content:space-between; gap:12px; min-width:0 !important; white-space:normal; border:0; padding:4px 0; }
+  #holdings td:first-child { display:block; font-weight:700; }
+  #holdings td:nth-child(3)::before { content:"Invested"; }
+  #holdings td:nth-child(4)::before { content:"Units"; }
+  #holdings td:nth-child(5)::before { content:"Value"; }
+  #holdings td:nth-child(6)::before { content:"Gain"; }
+  #holdings td:last-child { justify-content:flex-end; flex-wrap:wrap; }
+}
