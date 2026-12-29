@@ -27,3 +27,4 @@ showCount();
 import('./ticker.js').catch(() => {});
 import('./manage.js').catch(() => {});
 import('./summary.js').catch(() => {});
+import('./add.js').catch(() => {});
