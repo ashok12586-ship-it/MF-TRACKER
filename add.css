@@ -15,3 +15,4 @@ dialog.add select, dialog.add input { width:100%; }
   #holdings td:nth-child(6)::before { content:"Gain"; }
   #holdings td:last-child { justify-content:flex-end; flex-wrap:wrap; }
 }
+#holdings td:last-child button:last-child { background:#dc2626; color:#fff; border-color:#dc2626; font-weight:700; }
