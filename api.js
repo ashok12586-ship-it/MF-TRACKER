@@ -14,7 +14,7 @@ async function getJson(url) {
       await new Promise((done) => setTimeout(done, attempt * 2000));
     }
   }
-}}
+}
 
 export async function searchFunds(query) {
   const list = await getJson(`${BASE}/search?q=${encodeURIComponent(query)}`);
