@@ -1,0 +1,9 @@
+.gate { position:fixed; inset:0; z-index:50; overflow:auto; background:var(--bg,#fff); padding:24px 16px; }
+.gate[hidden] { display:none; }
+.gate-card { max-width:380px; margin:0 auto; text-align:center; }
+.gate img { width:96px; height:96px; border-radius:16px; }
+.gate form, .gate form[hidden] + div { display:flex; flex-direction:column; gap:10px; }
+.gate form[hidden], .gate div[hidden] { display:none; }
+.gate label { text-align:left; } .gate input { width:100%; }
+.gate-card > div button { width:100%; margin-bottom:8px; }
+.sign-out { width:100%; margin-top:12px; }
