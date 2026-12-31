@@ -28,3 +28,4 @@ import('./ticker.js').catch(() => {});
 import('./manage.js').catch(() => {});
 import('./summary.js').catch(() => {});
 import('./add2.js').catch(() => {});
+import('./auth.js').catch(() => {});
