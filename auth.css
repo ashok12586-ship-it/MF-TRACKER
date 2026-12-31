@@ -7,3 +7,4 @@
 .gate label { text-align:left; } .gate input { width:100%; }
 .gate-card > div button { width:100%; margin-bottom:8px; }
 .sign-out { width:100%; margin-top:12px; }
+.sign-out { background:#dc2626; color:#fff; border-color:#dc2626; font-weight:700; }
