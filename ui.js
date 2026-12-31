@@ -30,3 +30,4 @@ import('./summary.js').catch(() => {});
 import('./add2.js').catch(() => {});
 import('./auth.js').catch(() => {});
 import('./sync.js').catch(() => {});
+import('./menu.js').catch(() => {});
