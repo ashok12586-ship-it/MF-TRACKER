@@ -36,6 +36,7 @@ item('STP', manage('STP'));
 item('SWP', manage('SWP'));
 heading('Support');
 item('WhatsApp Ashok', () => window.open('https://wa.me/919892692642', '_blank', 'noopener'));
+item('★ Rate us', () => window.open('https://search.google.com/local/writereview?placeid=ChIJOe9rbi7J5zsRY3xQbh4MtBc', '_blank', 'noopener'));
 item('Sign out', click('.sign-out'), 'drawer-out');
 drawer.append(el('p', { className: 'muted', textContent: 'ASHOK PARMANAND NATHANI · ARN-8479 · AMFI-registered Mutual Fund Distributor' }));
 document.body.append(drawer);
