@@ -3,6 +3,19 @@ import { parseHistory } from './calc.js';
 const BASE = 'https://api.mfapi.in/mf';
 const cache = new Map();
 
+// Newer NAVs copied from AMFI by .github/workflows/nav.yml, used when MFapi.in is behind.
+const AMFI = 'https://raw.githubusercontent.com/ashok12586-ship-it/MF-TRACKER/nav-data/nav.json';
+const amfi = fetch(AMFI, { cache: 'no-cache', signal: AbortSignal.timeout(15000) })
+  .then((res) => (res.ok ? res.json() : {}))
+  .catch(() => ({}));
+
+async function addLatest(code, history) {
+  const [t, nav, prevT, prevNav] = (await amfi)[code] ?? [];
+  for (const point of [{ t: prevT, nav: prevNav }, { t, nav }]) {
+    if (point.nav > 0 && point.t > history.at(-1).t) history.push(point);
+  }
+}
+
 async function getJson(url) {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -27,6 +40,7 @@ export async function getFund(code, { fresh = false } = {}) {
   const body = await getJson(`${BASE}/${Number(code)}`);
   const history = parseHistory(body.data ?? []);
   if (!history.length) throw new Error('No NAV data for this fund');
+  await addLatest(Number(code), history);
   const fund = { meta: body.meta ?? {}, history };
   cache.set(code, fund);
   return fund;

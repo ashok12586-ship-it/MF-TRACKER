@@ -1,0 +1,51 @@
+# Copies the latest NAVs from AMFI into the "nav-data" branch, which the app reads.
+name: Update NAV
+on:
+  schedule:
+    - cron: '30 2,18 * * *'   # 08:00 and 00:00 India time
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nav.yml']
+permissions:
+  contents: write
+jobs:
+  nav:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download from AMFI and publish
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL --retry 5 --retry-delay 30 -o all.txt https://portal.amfiindia.com/spages/NAVAll.txt
+          curl -fsSL -o old.json "https://raw.githubusercontent.com/$REPO/nav-data/nav.json" || echo '{}' > old.json
+          cat > make.js <<'JS'
+          const fs = require('fs');
+          const M = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+          let old = {};
+          try { old = JSON.parse(fs.readFileSync('old.json', 'utf8')); } catch {}
+          const out = {};
+          for (const line of fs.readFileSync('all.txt', 'utf8').split(/\r?\n/)) {
+            const p = line.split(';');
+            if (p.length < 6) continue;
+            const code = p[0].trim(), nav = Number(p[p.length - 2]);
+            const d = /^(\d{2})-([A-Za-z]{3})-(\d{4})$/.exec(p[p.length - 1].trim());
+            if (!/^\d+$/.test(code) || !(nav > 0) || !d) continue;
+            const t = Date.UTC(+d[3], M.indexOf(d[2]), +d[1]);
+            if (Date.now() - t > 15 * 86400000) continue;
+            const o = old[code];
+            // Each entry: [date, NAV, previous date, previous NAV]
+            out[code] = !o ? [t, nav] : t > o[0] ? [t, nav, o[0], o[1]] : [t, nav, ...o.slice(2)];
+          }
+          const n = Object.keys(out).length;
+          if (n < 1000) throw new Error(`Only ${n} schemes read; keeping the old file`);
+          fs.writeFileSync('site/nav.json', JSON.stringify(out));
+          console.log(`${n} schemes written`);
+          JS
+          mkdir site && node make.js
+          cd site
+          git init -q -b nav-data
+          git add nav.json
+          git -c user.name=nav-bot -c user.email=nav-bot@users.noreply.github.com commit -qm "NAV update"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$REPO.git" nav-data
