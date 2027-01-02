@@ -69,6 +69,48 @@ export function sipDates(start, until) {
 // Amount invested, units held and cash flows for a one-time entry or a monthly SIP.
 // A SIP only counts instalments whose NAV has been published.
 export function position(h, history) {
+  return withdraw(h, history, bought(h, history));
+}
+
+// Takes withdrawals (h.out) from the oldest units first (FIFO).
+// `invested` becomes the cost of the units still held; `gain` is the profit on units withdrawn.
+function withdraw(h, history, own) {
+  const lots = own.flows.map((f) => ({ t: f.t, units: f.units, price: -f.amount / f.units }));
+  const flows = [...own.flows];
+  let { units, invested } = own, received = 0, gain = 0;
+  for (const w of [...(h.out ?? [])].sort((a, b) => a.date.localeCompare(b.date))) {
+    const t = toTime(w.date);
+    const nav = (navOnOrAfter(history, t) ?? history.at(-1)).nav;
+    let left = w.units, cost = 0;
+    for (const lot of lots) {
+      if (lot.t > t || left <= 0) continue;
+      const used = Math.min(lot.units, left);
+      lot.units -= used;
+      left -= used;
+      cost += used * lot.price;
+    }
+    const sold = w.units - left;
+    if (!(sold > 0)) continue;
+    const amount = sold * nav;
+    units -= sold;
+    invested -= cost;
+    received += amount;
+    gain += amount - cost;
+    flows.push({ t, amount, units: -sold, cost: -cost });
+  }
+  // Clear rounding leftovers after a full withdrawal.
+  if (units < 0.0005) { units = 0; invested = 0; }
+  return { invested, units, count: own.count, flows, received, gain };
+}
+
+// Units still held from purchases made on or before a date.
+export function unitsOn(h, history, date) {
+  const t = toTime(date);
+  return position({ ...h, out: (h.out ?? []).filter((w) => w.date <= date) }, history).flows
+    .filter((f) => f.t <= t).reduce((sum, f) => sum + f.units, 0);
+}
+
+function bought(h, history) {
   if (!h.sip) return { invested: h.amount, units: h.units, count: 1, flows: [{ t: toTime(h.date), amount: -h.amount, units: h.units }] };
   const latest = history.at(-1).t;
   const until = h.end ? Math.min(latest, toTime(h.end)) : latest;
@@ -88,6 +130,7 @@ const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && 
 export function validHolding(h) {
   if (!(h && typeof h.id === 'string' && Number.isInteger(h.code) && h.code > 0 &&
     typeof h.name === 'string' && isDate(h.date) && Number.isFinite(h.amount) && h.amount > 0)) return false;
+  if (h.out !== undefined && !(Array.isArray(h.out) && h.out.every((w) => w && isDate(w.date) && Number.isFinite(w.units) && w.units > 0))) return false;
   if (h.sip === true) return h.end === undefined || (isDate(h.end) && h.end >= h.date);
   return Number.isFinite(h.units) && h.units > 0;
 }
@@ -113,7 +156,7 @@ export function portfolioSeries(items) {
       const nav = (history.findLast((p) => p.t <= t) ?? history[0]).nav;
       for (const f of flows) {
         if (f.t > t) continue;
-        invested -= f.amount;
+        invested += f.cost ?? -f.amount;
         value += f.units * nav;
       }
     }
