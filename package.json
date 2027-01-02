@@ -2,5 +2,5 @@
   "name": "mf-tracker",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/calc.test.js", "start": "python3 -m http.server 8000" }
+  "scripts": { "test": "node --test calc.test.js", "start": "python3 -m http.server 8000" }
 }

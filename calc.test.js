@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toTime, parseHistory, navOnOrAfter, periodReturn, xirr, sipFutureValue, validHolding } from '../js/calc.js';
+import { toTime, parseHistory, navOnOrAfter, periodReturn, xirr, sipFutureValue, validHolding } from './calc.js';
 
 const history = parseHistory([
   { date: '01-01-2026', nav: '121' }, { date: '01-01-2025', nav: '110' }, { date: '01-01-2024', nav: '100' },
