@@ -1,4 +1,4 @@
-// Pure calculation helpers (no DOM), covered by tests/calc.test.js
+// Pure calculation helpers (no DOM), covered by calc.test.js
 const DAY = 86400000;
 export const toTime = (iso) => Date.parse(iso + 'T00:00:00Z');
 
