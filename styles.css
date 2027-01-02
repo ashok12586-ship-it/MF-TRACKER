@@ -78,6 +78,8 @@ nav.bottom svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke
 .chips { display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:8px; margin:10px 0; }
 .chips button { border-radius:999px; }
 .tile { display:flex; flex-direction:column; width:100%; text-align:left; }
+#goal-ask { display:block; width:100%; padding:14px; border:0; border-radius:12px; background:#c2410c; color:#fff; font-weight:700; font-size:1.05rem; }
+#goal-ask:focus-visible { outline:3px solid #fb923c; outline-offset:2px; }
 /* SIP and goal calculators in the Invest button's dark blue */
 #sip-form, #goal-form { background:#1d4ed8; border-color:#1d4ed8; color:#fff; }
 #sip-form label, #goal-form label { color:#fff; font-weight:600; }
