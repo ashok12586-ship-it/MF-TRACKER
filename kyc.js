@@ -1,6 +1,6 @@
 // "KYC / New" button: sends a new investor to an official eKYC page.
 // This app never asks for or stores Aadhaar, PAN or OTP.
-const KYC_URL = 'https://mutualfund.adityabirlacapital.com/faqs-on-kyc-process';
+const KYC_URL = 'https://mutualfund.adityabirlacapital.com/portal/investor/quick-invest/Vkyc-ValidatePan';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -27,7 +27,7 @@ function show() {
     el('p', 'Keep ready: your PAN, Aadhaar, the mobile number linked to Aadhaar (for OTP) and a plain white paper for your signature.'),
     link('KYC with DigiLocker'),
     link('KYC with Aadhaar (OTP)'),
-    el('p', 'Both open the Aditya Birla Sun Life Mutual Fund KYC page. Tap Register or Complete eKYC there. Any details you give go to them, not to this app.', 'muted'),
+    el('p', 'Both open the Aditya Birla Sun Life Mutual Fund KYC page. Enter your PAN to start. Any details you give go to them, not to this app.', 'muted'),
     el('p', 'Never share your OTP or Aadhaar details with anyone on call or WhatsApp.', 'muted'),
     close);
   dialog.addEventListener('close', () => dialog.remove());
