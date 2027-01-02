@@ -54,6 +54,13 @@ export function sipFutureValue(monthly, annualRate, years) {
   return { invested: monthly * n, value, gain: value - monthly * n };
 }
 
+// Monthly SIP needed to reach a goal whose cost rises with inflation.
+export function goalSip(costToday, years, inflation, annualRate) {
+  const target = costToday * (1 + inflation / 100) ** years;
+  const monthly = Math.ceil(target / sipFutureValue(1, annualRate, years).value);
+  return { target, monthly, invested: monthly * Math.round(years * 12) };
+}
+
 // Monthly dates from start up to and including `until`. Short months use their last day.
 export function sipDates(start, until) {
   const s = new Date(start), dates = [];

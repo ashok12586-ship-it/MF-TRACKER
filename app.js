@@ -1,6 +1,6 @@
 import { searchFunds, getFund } from './api.js';
 import { drawChart, drawGrowth, drawAllocation, fmtDate } from './chart.js';
-import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, position, unitsOn, portfolioSeries, validHolding, CSV_HEADER, readHoldings, rankSchemes } from './calc.js';
+import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, goalSip, position, unitsOn, portfolioSeries, validHolding, CSV_HEADER, readHoldings, rankSchemes } from './calc.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'mf-tracker-holdings';
@@ -426,3 +426,20 @@ $('sip-form').addEventListener('submit', (e) => {
   $('sip-result').replaceChildren(stat('Invested', inr(r.invested)), stat('Estimated gain', inr(r.gain)), stat('Estimated value', inr(r.value)));
 });
 $('sip-form').requestSubmit();
+
+// Goal calculator
+let goalText = '';
+$('goal-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const cost = Number($('goal-amount').value), years = Number($('goal-years').value);
+  const r = goalSip(cost, years, Number($('goal-inflation').value), Number($('goal-rate').value));
+  $('goal-result').replaceChildren(stat('Cost after price rise', inr(r.target)), stat('Monthly SIP needed', inr(r.monthly)), stat('You would invest', inr(r.invested)));
+  goalText = `Hello Ashok, I want to plan for a goal: ${$('goal-name').value}. Cost today ${inr(cost)}, in ${years} years. The calculator shows a monthly SIP of ${inr(r.monthly)}. Please guide me.`;
+});
+$('goal-form').requestSubmit();
+// An answer is shown only for the figures now in the form.
+$('goal-form').addEventListener('input', () => { goalText = ''; $('goal-result').replaceChildren(); });
+$('goal-ask').addEventListener('click', () => {
+  if (!goalText) $('goal-form').requestSubmit();
+  if (goalText) window.open(`https://wa.me/919892692642?text=${encodeURIComponent(goalText)}`, '_blank', 'noopener');
+});

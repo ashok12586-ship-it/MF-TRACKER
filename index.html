@@ -124,6 +124,21 @@
       </form>
       <div id="sip-result" class="stats"></div>
       <p class="muted">An illustration at a constant assumed return. Actual returns vary and can be negative.</p>
+
+      <h2>Goal calculator</h2>
+      <form id="goal-form" class="card row">
+        <label>Goal
+          <select id="goal-name"><option>Child's education</option><option>Marriage</option><option>Home down payment</option><option>Retirement</option><option>Other goal</option></select>
+        </label>
+        <label>Cost today (₹) <input id="goal-amount" type="number" min="1000" value="2000000" required></label>
+        <label>Years to go <input id="goal-years" type="number" min="1" max="50" step="1" value="10" required></label>
+        <label>Price rise (% a year) <input id="goal-inflation" type="number" min="0" max="30" step="0.1" value="6" required></label>
+        <label>Expected return (% a year) <input id="goal-rate" type="number" min="0" max="50" step="0.1" value="12" required></label>
+        <button class="primary">Find my SIP</button>
+      </form>
+      <div id="goal-result" class="stats"></div>
+      <button type="button" id="goal-ask">Ask Ashok about this goal</button>
+      <p class="muted">An estimate using assumed rates, not a promise or advice. Actual returns vary and can be negative.</p>
     </section>
   </main>
 
@@ -135,7 +150,7 @@
     <p>As a mutual fund distributor, I receive commission from fund houses on investments in regular plans made through my ARN.</p>
     <p>Complaints and queries: <a href="tel:+919892692642">+91 98926 92642</a>. You can also approach the fund house,
       or file a complaint on <a href="https://scores.sebi.gov.in" target="_blank" rel="noopener">SEBI SCORES</a>.</p>
-    <p>NAV data from MFapi.in, a community API. Verify important figures with your fund statement.
+    <p>NAV data from AMFI and MFapi.in, a community API. Verify important figures with your fund statement.
       This app tracks investments; it does not buy or sell units and is not investment advice. The SIP link opens myCAMS, an external website.</p>
   </footer>
   <script type="module" src="app.js"></script>
