@@ -1,6 +1,6 @@
 import { searchFunds, getFund } from './api.js';
 import { drawChart, drawGrowth, drawAllocation, fmtDate } from './chart.js';
-import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, position, portfolioSeries, validHolding, CSV_HEADER, readHoldings, rankSchemes } from './calc.js';
+import { toTime, navOnOrAfter, periodReturn, xirr, sipFutureValue, position, unitsOn, portfolioSeries, validHolding, CSV_HEADER, readHoldings, rankSchemes } from './calc.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'mf-tracker-holdings';
@@ -147,7 +147,7 @@ async function renderPortfolio({ fresh = false } = {}) {
   const results = await Promise.allSettled(codes.map((c) => getFund(c, { fresh })));
   if (id !== renderId) return;
   const histories = new Map(codes.map((c, i) => [c, results[i].value?.history]));
-  let invested = 0, value = 0, complete = true;
+  let invested = 0, value = 0, booked = 0, withdrawn = false, complete = true;
   const flows = [], items = [], funds = new Map();
   $('holdings').replaceChildren(...holdings.map((h) => {
     const history = histories.get(h.code), p = history?.at(-1);
@@ -156,6 +156,8 @@ async function renderPortfolio({ fresh = false } = {}) {
     if (p) {
       invested += own.invested;
       value += worth;
+      booked += own.gain;
+      if (h.out?.length) withdrawn = true;
       flows.push(...own.flows, { t: p.t, amount: worth });
       items.push({ history, flows: own.flows });
       funds.set(h.code, { name: h.name, value: (funds.get(h.code)?.value ?? 0) + worth });
@@ -168,6 +170,9 @@ async function renderPortfolio({ fresh = false } = {}) {
       node('td', own ? own.units.toFixed(3) : h.sip ? '—' : h.units.toFixed(3)),
       node('td', p ? inr(worth) : '—'),
       node('td', p && own.invested ? `${inr(gain)} (${pct((gain / own.invested) * 100)})` : '—', p ? (gain >= 0 ? 'up' : 'down') : ''));
+    if (h.out?.length && own) {
+      tr.children[1].append(node('small', ` Withdrawn ${inr(own.received)}`));
+    }
     const del = node('button', 'Remove');
     del.addEventListener('click', () => {
       if (!confirm(`Remove this investment in ${h.name}?`)) return;
@@ -186,6 +191,22 @@ async function renderPortfolio({ fresh = false } = {}) {
         renderPortfolio();
       });
       cell.append(stop, ' ');
+    }
+    if (history && own.units > 0) {
+      const out = node('button', 'Withdraw');
+      out.addEventListener('click', () => askWithdrawal(h, history));
+      cell.append(out, ' ');
+    }
+    if (h.out?.length) {
+      const undo = node('button', 'Undo withdrawal');
+      undo.addEventListener('click', () => {
+        const last = h.out.at(-1);
+        if (!confirm(`Undo the withdrawal of ${last.units.toFixed(3)} units on ${fmtDate(toTime(last.date))}?`)) return;
+        h.out = h.out.slice(0, -1);
+        save();
+        renderPortfolio();
+      });
+      cell.append(undo, ' ');
     }
     cell.append(del); tr.append(cell);
     return tr;
@@ -206,8 +227,62 @@ async function renderPortfolio({ fresh = false } = {}) {
     stat('Current value', complete ? inr(value) : '—'),
     stat('Gain', complete && invested ? `${inr(gain)} (${pct((gain / invested) * 100)})` : '—', complete && invested ? gain : undefined),
     stat('XIRR (1 year+)', rate === null ? '—' : pct(rate), rate ?? undefined));
+  if (complete && withdrawn) $('summary').append(stat('Profit on withdrawals', inr(booked), booked));
   if (holdings.length) $('portfolio-status').textContent = complete ? '' : 'Some NAVs could not be loaded, so totals are hidden. Try Refresh.';
 }
+// Record a redemption, switch, STP or SWP that was already done with the fund house.
+// Nothing is bought or sold here.
+function askWithdrawal(h, history) {
+  const dialog = node('dialog', undefined, 'manage');
+  const form = node('form');
+  const field = (text, type) => {
+    const label = node('label', text), input = node('input');
+    input.type = type;
+    label.append(input);
+    form.append(label);
+    return input;
+  };
+  form.append(node('h2', 'Record a withdrawal'), node('p', h.name),
+    node('p', 'Use this after a redemption, switch, STP or SWP. It only updates your records. For a switch or STP, also add the new fund.', 'muted'));
+  const date = field('Withdrawal date', 'date'), units = field('Units (from your statement)', 'number');
+  const amount = field('Or amount in ₹ (units are then estimated)', 'number');
+  date.required = true;
+  date.min = h.date;
+  date.max = new Date().toLocaleDateString('en-CA');
+  date.value = date.max;
+  units.min = amount.min = 0;
+  units.step = amount.step = 'any';
+  const all = node('button', 'All units'), ok = node('button', 'Save', 'primary'), cancel = node('button', 'Cancel');
+  const status = node('p');
+  status.setAttribute('role', 'status');
+  all.type = cancel.type = 'button';
+  all.addEventListener('click', () => { units.value = Math.max(0, unitsOn(h, history, date.value)).toFixed(3); amount.value = ''; });
+  cancel.addEventListener('click', () => dialog.close());
+  form.append(all, ' ', ok, ' ', cancel, status);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nav = (navOnOrAfter(history, toTime(date.value)) ?? history.at(-1)).nav;
+    const held = unitsOn(h, history, date.value);
+    let sold = Number(units.value) || Number(amount.value) / nav;
+    if (!(sold > 0)) { status.textContent = 'Enter the units or the amount.'; return; }
+    if (sold > held + 0.001) { status.textContent = `You held only ${Math.max(0, held).toFixed(3)} units on that date.`; return; }
+    sold = Math.min(sold, held);
+    // A later withdrawal must still have enough units after this one.
+    const next = [...(h.out ?? []), { date: date.value, units: sold }];
+    const total = (list) => list.reduce((sum, w) => sum + w.units, 0);
+    const after = position({ ...h, out: next }, history).flows.filter((f) => f.units < 0).reduce((sum, f) => sum - f.units, 0);
+    if (after < total(next) - 0.001) { status.textContent = 'This is more than you held, counting your later withdrawals.'; return; }
+    h.out = next;
+    save();
+    dialog.close();
+    renderPortfolio();
+  });
+  dialog.append(form);
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 $('refresh').addEventListener('click', () => renderPortfolio({ fresh: true }));
 
 $('export').addEventListener('click', () => {
