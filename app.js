@@ -142,6 +142,7 @@ $('add-form').addEventListener('submit', (e) => {
 let renderId = 0;
 async function renderPortfolio({ fresh = false } = {}) {
   const id = ++renderId;
+  $('share').hidden = true; // until the figures below are complete
   $('portfolio-status').textContent = holdings.length ? 'Loading latest NAVs…' : 'No investments yet. Add one from the Funds tab.';
   const codes = [...new Set(holdings.map((h) => h.code))];
   const results = await Promise.allSettled(codes.map((c) => getFund(c, { fresh })));
@@ -228,6 +229,21 @@ async function renderPortfolio({ fresh = false } = {}) {
     stat('Gain', complete && invested ? `${inr(gain)} (${pct((gain / invested) * 100)})` : '—', complete && invested ? gain : undefined),
     stat('XIRR (1 year+)', rate === null ? '—' : pct(rate), rate ?? undefined));
   if (complete && withdrawn) $('summary').append(stat('Profit on withdrawals', inr(booked), booked));
+  // The customer sees the message in WhatsApp and presses send there.
+  if (complete && value > 0) {
+    const asOn = Math.max(...items.map((i) => i.history.at(-1).t));
+    shareText = [
+      'Hello Ashok, here is my mutual fund portfolio.',
+      '',
+      ...[...funds.values()].filter((f) => f.value > 0.5).map((f) => `• ${f.name}: ${inr(f.value)}`),
+      '',
+      `Invested: ${inr(invested)}`,
+      `Current value: ${inr(value)}`,
+      `Gain: ${inr(gain)}${invested ? ` (${pct((gain / invested) * 100)})` : ''}`,
+      `NAVs as published up to ${fmtDate(asOn)}`,
+    ].join('\n');
+    $('share').hidden = false;
+  }
   if (holdings.length) $('portfolio-status').textContent = complete ? '' : 'Some NAVs could not be loaded, so totals are hidden. Try Refresh.';
 }
 // Record a redemption, switch, STP or SWP that was already done with the fund house.
@@ -282,6 +298,11 @@ function askWithdrawal(h, history) {
   document.body.append(dialog);
   dialog.showModal();
 }
+
+let shareText = '';
+$('share').addEventListener('click', () => {
+  window.open(`https://wa.me/919892692642?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener');
+});
 
 $('refresh').addEventListener('click', () => renderPortfolio({ fresh: true }));
 
