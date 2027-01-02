@@ -32,3 +32,4 @@ import('./auth.js').catch(() => {});
 import('./sync.js').catch(() => {});
 import('./menu.js').catch(() => {});
 import('./install.js').catch(() => {});
+import('./kyc.js').catch(() => {});
